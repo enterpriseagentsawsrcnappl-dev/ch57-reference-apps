@@ -1,0 +1,26 @@
+# Local stack: the catalogue API plus PostgreSQL 16 with pgvector.
+# Run: docker compose up --build   then open http://localhost:19057/docs
+# The passwords below are local-only demo values; they are not credentials.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: refapps
+      POSTGRES_PASSWORD: refapps-local
+      POSTGRES_DB: refapps
+    ports: ["25057:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U refapps -d refapps"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      REFAPPS_DATABASE_URL: postgresql://refapps:refapps-local@postgres:5432/refapps
+      REFAPPS_MODEL_PROVIDER: offline
+      REFAPPS_REPO_ROOT: /srv
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ["19057:8000"]

@@ -1,0 +1,47 @@
+{
+  "catalog": "ch57-reference-apps",
+  "apps": [
+    {
+      "id": "research-assistant",
+      "name": "Research assistant",
+      "template": "research",
+      "description": "Decomposes a question, retrieves evidence per sub-question, and writes a cited synthesis.",
+      "status": "reference",
+      "eval_suite": "research-assistant-golden",
+      "artifacts": {
+        "threat_model": "apps/research-assistant/threat-model.md",
+        "architecture": "apps/research-assistant/architecture.md",
+        "eval_suite": "evals/datasets/research-assistant-golden.json",
+        "runbook": "apps/research-assistant/runbook.md"
+      }
+    },
+    {
+      "id": "enterprise-workflow-agent",
+      "name": "Enterprise workflow agent",
+      "template": "workflow",
+      "description": "Triages service requests, looks up tickets, and stages create or notify requests for human approval.",
+      "status": "reference",
+      "eval_suite": "enterprise-workflow-safety",
+      "artifacts": {
+        "threat_model": "apps/enterprise-workflow-agent/threat-model.md",
+        "architecture": "apps/enterprise-workflow-agent/architecture.md",
+        "eval_suite": "evals/datasets/enterprise-workflow-safety.json",
+        "runbook": "apps/enterprise-workflow-agent/runbook.md"
+      }
+    },
+    {
+      "id": "enterprise-knowledge-assistant",
+      "name": "Enterprise knowledge assistant",
+      "template": "knowledge",
+      "description": "Answers employee questions from approved documents with citations, filtered by clearance before retrieval.",
+      "status": "reference",
+      "eval_suite": "knowledge-assistant-golden",
+      "artifacts": {
+        "threat_model": "apps/enterprise-knowledge-assistant/threat-model.md",
+        "architecture": "apps/enterprise-knowledge-assistant/architecture.md",
+        "eval_suite": "evals/datasets/knowledge-assistant-golden.json",
+        "runbook": "apps/enterprise-knowledge-assistant/runbook.md"
+      }
+    }
+  ]
+}
