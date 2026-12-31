@@ -1,0 +1,162 @@
+openapi: 3.1.0
+info:
+  title: EAIP Task API
+  version: 0.1.0
+  description: >
+    Versioned design contract for task acceptance and status. Tenant identity is derived
+    from verified authentication and server-side membership, never from a request field.
+    No deployed server or generated client is implied by this file.
+servers:
+  - url: https://api.example.internal
+    description: Placeholder. Replace with the approved environment URL.
+security:
+  - bearerAuth: []
+paths:
+  /v1/tasks:
+    post:
+      operationId: createTask
+      summary: Accept a task (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/Tracestate'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '202':
+          description: Task accepted (or an identical earlier request replayed)
+          headers:
+            traceparent:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: Idempotency key reused with a different request, or subject mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
+  /v1/tasks/{taskId}:
+    get:
+      operationId: getTask
+      summary: Read one task in the caller's tenant
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: Task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: Not found, or not visible to the caller's tenant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated key, scoped to the authenticated subject and tenant.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      schema:
+        type: string
+        pattern: '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+    Tracestate:
+      name: tracestate
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 512
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    CreateTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [intent, input]
+      properties:
+        intent:
+          type: string
+          minLength: 1
+          maxLength: 200
+        input:
+          type: object
+          description: Structured task input. Numbers are preserved exactly.
+    Task:
+      type: object
+      additionalProperties: false
+      required: [task_id, status, schema_version, created_at]
+      properties:
+        task_id:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, RUNNING, RETRYABLE, SUCCEEDED, DENIED, FAILED, NEEDS_RECONCILIATION]
+        schema_version:
+          type: integer
+          const: 1
+        created_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable public code. Internal error text is never returned.
+        message:
+          type: string

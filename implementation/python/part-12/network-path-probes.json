@@ -1,0 +1,14 @@
+{
+  "_comment": "Template for probe_network_paths.py. Replace the deny canary with the approved non-production address from security engineering. Region and endpoints are examples.",
+  "tcp_only": true,
+  "timeout": 3.0,
+  "allow": [
+    "sqs.us-east-1.amazonaws.com:443",
+    "dynamodb.us-east-1.amazonaws.com:443",
+    "bedrock-runtime.us-east-1.amazonaws.com:443",
+    "opa.internal.example:8181"
+  ],
+  "deny": [
+    "198.51.100.25:9443"
+  ]
+}

@@ -1,0 +1,5 @@
+boto3==1.40.0
+pytest==8.4.1
+# Optional: only needed when telemetry.py exports OTLP spans. Code runs without them.
+opentelemetry-api==1.46.2
+opentelemetry-sdk==1.46.2
