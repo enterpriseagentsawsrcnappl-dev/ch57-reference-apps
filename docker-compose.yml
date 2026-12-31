@@ -1,5 +1,7 @@
-# Local stack: the catalogue API plus PostgreSQL 16 with pgvector.
-# Run: docker compose up --build   then open http://localhost:19057/docs
+# Local stack: the catalogue API, PostgreSQL 16 with pgvector, and the React UI.
+# Run: docker compose up --build
+#   API and Swagger UI: http://localhost:19057/docs
+#   UI:                 http://localhost:18057
 # The passwords below are local-only demo values; they are not credentials.
 services:
   postgres:
@@ -24,3 +26,18 @@ services:
       postgres:
         condition: service_healthy
     ports: ["19057:8000"]
+
+  ui:
+    build: ./ui
+    image: ch57-reference-apps-ui:local
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      - api
+    ports: ["18057:18057"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18057/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

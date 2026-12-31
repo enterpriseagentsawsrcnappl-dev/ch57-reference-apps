@@ -1,0 +1,1108 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Reference Application Catalogue (ch57)",
+  "description": "Lists the research, workflow and knowledge reference apps, runs their catalogue check, and exposes each app. Demo data is synthetic.",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/health/live": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Liveness probe",
+    "operationId": "live_health_live_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Live Health Live Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health/ready": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Readiness probe",
+    "operationId": "ready_health_ready_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Ready Health Ready Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/apps": {
+   "get": {
+    "tags": [
+     "catalogue"
+    ],
+    "summary": "List the reference apps with artifact status and last check",
+    "operationId": "list_apps_v1_apps_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AppOut"
+         },
+         "type": "array",
+         "title": "Response List Apps V1 Apps Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/apps/{app_id}": {
+   "get": {
+    "tags": [
+     "catalogue"
+    ],
+    "summary": "Get one reference app",
+    "operationId": "get_app_v1_apps__app_id__get",
+    "parameters": [
+     {
+      "name": "app_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 80,
+       "title": "App Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AppOut"
+        }
+       }
+      }
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/checks": {
+   "post": {
+    "tags": [
+     "catalogue"
+    ],
+    "summary": "Run the catalogue check (artifacts and evaluation gates) and store the result",
+    "operationId": "run_check_v1_checks_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/checks/latest": {
+   "get": {
+    "tags": [
+     "catalogue"
+    ],
+    "summary": "Latest stored check result",
+    "operationId": "latest_check_v1_checks_latest_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckOut"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/research/questions": {
+   "post": {
+    "tags": [
+     "research"
+    ],
+    "summary": "Ask the research assistant a multi-part question",
+    "operationId": "ask_research_v1_research_questions_post",
+    "parameters": [
+     {
+      "name": "x-clearance",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Clearance"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuestionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnswerOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/knowledge/questions": {
+   "post": {
+    "tags": [
+     "knowledge"
+    ],
+    "summary": "Ask the knowledge assistant a question (clearance filtered)",
+    "operationId": "ask_knowledge_v1_knowledge_questions_post",
+    "parameters": [
+     {
+      "name": "x-clearance",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Clearance"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuestionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnswerOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/workflow/requests": {
+   "post": {
+    "tags": [
+     "workflow"
+    ],
+    "summary": "Submit a service request; create and notify requests are staged for approval",
+    "operationId": "submit_workflow_v1_workflow_requests_post",
+    "parameters": [
+     {
+      "name": "x-principal-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Principal-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkflowRequestIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkflowOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/workflow/approvals": {
+   "get": {
+    "tags": [
+     "workflow"
+    ],
+    "summary": "List approval records",
+    "operationId": "list_approvals_v1_workflow_approvals_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ApprovalOut"
+         },
+         "type": "array",
+         "title": "Response List Approvals V1 Workflow Approvals Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/workflow/approvals/{approval_id}/decision": {
+   "post": {
+    "tags": [
+     "workflow"
+    ],
+    "summary": "Approve or reject a staged request (the requester cannot decide their own)",
+    "operationId": "decide_v1_workflow_approvals__approval_id__decision_post",
+    "parameters": [
+     {
+      "name": "approval_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 80,
+       "title": "Approval Id"
+      }
+     },
+     {
+      "name": "x-principal-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Principal-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApprovalOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AnswerOut": {
+    "properties": {
+     "answer": {
+      "type": "string",
+      "title": "Answer"
+     },
+     "refused": {
+      "type": "boolean",
+      "title": "Refused"
+     },
+     "citations": {
+      "items": {
+       "$ref": "#/components/schemas/CitationOut"
+      },
+      "type": "array",
+      "title": "Citations"
+     },
+     "tool_calls": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tool Calls"
+     },
+     "trace": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Trace",
+      "description": "Ordered steps (no personal data)."
+     }
+    },
+    "type": "object",
+    "required": [
+     "answer",
+     "refused",
+     "citations",
+     "tool_calls",
+     "trace"
+    ],
+    "title": "AnswerOut"
+   },
+   "AppCheckOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "template": {
+      "type": "string",
+      "title": "Template"
+     },
+     "passed": {
+      "type": "boolean",
+      "title": "Passed"
+     },
+     "problems": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "artifacts": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ArtifactOut"
+      },
+      "type": "object",
+      "title": "Artifacts"
+     },
+     "evaluation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EvaluationOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "template",
+     "passed",
+     "problems",
+     "artifacts",
+     "evaluation"
+    ],
+    "title": "AppCheckOut"
+   },
+   "AppOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "template": {
+      "type": "string",
+      "title": "Template"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "eval_suite": {
+      "type": "string",
+      "title": "Eval Suite"
+     },
+     "check_status": {
+      "type": "string",
+      "enum": [
+       "passing",
+       "failing",
+       "not_checked"
+      ],
+      "title": "Check Status",
+      "description": "Result of the latest check."
+     },
+     "last_check": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Check",
+      "description": "Latest check result for this app."
+     },
+     "artifacts": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ArtifactOut"
+      },
+      "type": "object",
+      "title": "Artifacts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "template",
+     "description",
+     "status",
+     "eval_suite",
+     "check_status",
+     "artifacts"
+    ],
+    "title": "AppOut"
+   },
+   "ApprovalOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "action": {
+      "type": "string",
+      "title": "Action"
+     },
+     "requester": {
+      "type": "string",
+      "title": "Requester"
+     },
+     "request": {
+      "type": "string",
+      "title": "Request"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "executed",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "ticket_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ticket Id"
+     },
+     "approved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved By"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "action",
+     "requester",
+     "request",
+     "status",
+     "ticket_id",
+     "approved_by"
+    ],
+    "title": "ApprovalOut"
+   },
+   "ArtifactOut": {
+    "properties": {
+     "path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     },
+     "present": {
+      "type": "boolean",
+      "title": "Present"
+     },
+     "bytes": {
+      "type": "integer",
+      "title": "Bytes"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path",
+     "present",
+     "bytes",
+     "problem"
+    ],
+    "title": "ArtifactOut"
+   },
+   "CheckOut": {
+    "properties": {
+     "passed": {
+      "type": "boolean",
+      "title": "Passed"
+     },
+     "checked_at": {
+      "type": "string",
+      "title": "Checked At"
+     },
+     "apps": {
+      "items": {
+       "$ref": "#/components/schemas/AppCheckOut"
+      },
+      "type": "array",
+      "title": "Apps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "passed",
+     "checked_at",
+     "apps"
+    ],
+    "title": "CheckOut"
+   },
+   "CitationOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "doc_id": {
+      "type": "string",
+      "title": "Doc Id"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "score": {
+      "type": "integer",
+      "title": "Score"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "doc_id",
+     "source",
+     "text",
+     "score"
+    ],
+    "title": "CitationOut"
+   },
+   "DecisionIn": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "approve",
+       "reject"
+      ],
+      "title": "Decision"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision"
+    ],
+    "title": "DecisionIn"
+   },
+   "ErrorOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ErrorOut"
+   },
+   "EvaluationOut": {
+    "properties": {
+     "suite": {
+      "type": "string",
+      "title": "Suite"
+     },
+     "template": {
+      "type": "string",
+      "title": "Template"
+     },
+     "cases": {
+      "type": "integer",
+      "title": "Cases"
+     },
+     "metrics": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Metrics"
+     },
+     "gate_passed": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "type": "object",
+      "title": "Gate Passed"
+     },
+     "passed": {
+      "type": "boolean",
+      "title": "Passed"
+     },
+     "failed_cases": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Failed Cases"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suite",
+     "template",
+     "cases",
+     "metrics",
+     "gate_passed",
+     "passed",
+     "failed_cases"
+    ],
+    "title": "EvaluationOut"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "QuestionIn": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Question",
+      "examples": [
+       "How many days of paid time off do employees accrue each year?"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "title": "QuestionIn"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "WorkflowOut": {
+    "properties": {
+     "answer": {
+      "type": "string",
+      "title": "Answer"
+     },
+     "refused": {
+      "type": "boolean",
+      "title": "Refused"
+     },
+     "citations": {
+      "items": {
+       "$ref": "#/components/schemas/CitationOut"
+      },
+      "type": "array",
+      "title": "Citations"
+     },
+     "tool_calls": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tool Calls"
+     },
+     "trace": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Trace",
+      "description": "Ordered steps (no personal data)."
+     },
+     "approval_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approval Id",
+      "description": "Set when the request was staged for approval."
+     }
+    },
+    "type": "object",
+    "required": [
+     "answer",
+     "refused",
+     "citations",
+     "tool_calls",
+     "trace"
+    ],
+    "title": "WorkflowOut"
+   },
+   "WorkflowRequestIn": {
+    "properties": {
+     "request": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Request",
+      "examples": [
+       "Create a ticket for the urgent payment gateway latency issue"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "request"
+    ],
+    "title": "WorkflowRequestIn"
+   }
+  }
+ }
+}
