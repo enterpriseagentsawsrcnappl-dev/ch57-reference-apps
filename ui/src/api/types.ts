@@ -70,3 +70,42 @@ export interface OpenApiDocument {
   info?: { title?: string; version?: string };
   paths?: Record<string, Partial<Record<'get' | 'post' | 'put' | 'patch' | 'delete', OpenApiOperation>>>;
 }
+
+// Reviewer approval and inbox shapes (implementation/go/eaip/approval, api/inbox.go).
+// The contract is contracts/openapi/eaip-task-api.openapi.yaml.
+
+export type ApprovalState = 'PENDING' | 'APPROVED' | 'CONSUMED' | 'REVOKED';
+
+/** Decision metadata only. The API never returns a nonce, a nonce hash or raw tool arguments. */
+export interface ApprovalRecord {
+  tenant_id: string;
+  approval_id: string;
+  task_id: string;
+  requester: string;
+  tool: string;
+  arg_digest: string;
+  policy_revision: string;
+  state: ApprovalState;
+  reviewer?: string;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InboxItem {
+  notification_id: string;
+  approval_id: string;
+  title: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface InboxPage {
+  items: InboxItem[];
+  next_cursor?: string;
+}
+
+/** Materialized counter from GET /v1/inbox/unread-count. It is not derived from any page. */
+export interface UnreadCount {
+  unread_count: number;
+}

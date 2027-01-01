@@ -19,7 +19,7 @@ from typing import Any, Sequence
 EXIT_FAIL = 1
 EXIT_NO_OPA = 2
 EXPECTED_OPA_VERSION = "1.23.0"
-DEFAULT_POLICY_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "policy", "opa"))
+DEFAULT_POLICY_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "policy"))
 
 
 class OPAUnavailable(RuntimeError):

@@ -16,6 +16,7 @@ export interface NavItem {
 export const MAIN_NAV: NavItem[] = [
   { to: '/', label: 'Overview', icon: 'dashboard', end: true },
   { to: '/api', label: 'API reference', icon: 'api' },
+  { to: '/inbox', label: 'Reviewer inbox', icon: 'approvals' },
 ];
 
 export const KNOWLEDGE_NAV: NavItem[] = [

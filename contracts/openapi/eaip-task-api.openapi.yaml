@@ -84,6 +84,194 @@ paths:
           $ref: '#/components/responses/Error'
         '504':
           $ref: '#/components/responses/Error'
+  /v1/approvals/{approvalId}:
+    get:
+      operationId: getApproval
+      summary: Read one approval in the caller's tenant (decision metadata only)
+      description: >
+        Requires the approval:read OPA action. Never returns the nonce, its hash, or raw tool
+        arguments. A record outside the caller's tenant is reported as 404.
+      parameters:
+        - $ref: '#/components/parameters/ApprovalId'
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: Approval metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
+  /v1/approvals/{approvalId}/approve:
+    post:
+      operationId: approveApproval
+      summary: Record the caller's approval decision (conditional transition)
+      description: >
+        Requires the approval:approve OPA action. The reviewer is taken from the verified principal.
+        Only the first valid conditional transition succeeds; a competing decision returns 409.
+      parameters:
+        - $ref: '#/components/parameters/ApprovalId'
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: Approval after the decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: State, expiry or binding no longer allows approval (for example a competing decision)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
+  /v1/approvals/{approvalId}/revoke:
+    post:
+      operationId: revokeApproval
+      summary: Revoke a pending or approved approval
+      description: Requires the approval:revoke OPA action, separate from approval:approve.
+      parameters:
+        - $ref: '#/components/parameters/ApprovalId'
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '204':
+          description: Approval revoked
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: Approval is no longer pending or approved (for example a competing decision)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
+  /v1/inbox:
+    get:
+      operationId: listInbox
+      summary: List one page of the caller's reviewer inbox
+      description: >
+        Requires the approval:inbox:list OPA action. Tenant and subject come only from the verified
+        principal. Pass next_cursor back as cursor for the next page. An invalid or expired cursor
+        returns 400 invalid_or_expired_cursor; discard it and restart listing.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 2048
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: One inbox page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
+  /v1/inbox/unread-count:
+    get:
+      operationId: getUnreadCount
+      summary: Read the materialized unread total for the caller
+      description: >
+        Requires the approval:inbox:count OPA action. This is a separate materialized counter, not a
+        sum over any listed page. Clients must not derive it from inbox items.
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: Unread total
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
+  /v1/inbox/{notificationId}/read:
+    post:
+      operationId: markNotificationRead
+      summary: Mark one notification read
+      description: >
+        Requires the approval:inbox:read OPA action. Missing, already-read and foreign notifications
+        all return 404.
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '204':
+          description: Notification marked read
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -91,6 +279,14 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    ApprovalId:
+      name: approvalId
+      in: path
+      required: true
+      description: Opaque approval identifier (letters, digits, underscore, hyphen; 1 to 128 characters).
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{1,128}$'
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -150,6 +346,79 @@ components:
         created_at:
           type: string
           format: date-time
+    Approval:
+      type: object
+      additionalProperties: false
+      description: Caller-visible approval. Contains no nonce and no nonce hash.
+      required: [tenant_id, approval_id, task_id, requester, tool, arg_digest, policy_revision, state, expires_at, created_at, updated_at]
+      properties:
+        tenant_id:
+          type: string
+        approval_id:
+          type: string
+        task_id:
+          type: string
+        requester:
+          type: string
+        tool:
+          type: string
+        arg_digest:
+          type: string
+          description: Lowercase hex SHA-256 over the canonical JSON of the arguments. An integrity identifier, not an explanation.
+        policy_revision:
+          type: string
+        state:
+          type: string
+          enum: [PENDING, APPROVED, CONSUMED, REVOKED]
+        reviewer:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    InboxItem:
+      type: object
+      additionalProperties: false
+      required: [notification_id, approval_id, title, created_at, read]
+      properties:
+        notification_id:
+          type: string
+        approval_id:
+          type: string
+        title:
+          type: string
+          description: Rendered as plain text by clients.
+        created_at:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+    InboxPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboxItem'
+        next_cursor:
+          type: string
+          description: Absent or empty on the last page.
+    UnreadCount:
+      type: object
+      additionalProperties: false
+      required: [unread_count]
+      properties:
+        unread_count:
+          type: integer
+          format: int64
+          minimum: 0
     Error:
       type: object
       additionalProperties: false

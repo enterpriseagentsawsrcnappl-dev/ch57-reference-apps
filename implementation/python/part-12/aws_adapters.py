@@ -134,12 +134,25 @@ class AWSExecutionRepository:
             raise
 
 
+CONTEXT_ATTRIBUTE = "eaip-context"
+TASK_ACTION = "task.execute"
+
+
 class OutboxPublisher:
-    """Publishes pointer-only messages from the pending outbox. Delivery is at-least-once."""
+    """Publishes pointer-only messages from the pending outbox. Delivery is at-least-once.
+
+    With a context signer, each message also carries a signed execution context as the
+    `eaip-context` SQS message attribute. The subject comes from the durable task record
+    (strongly consistent read), never from the outbox item or any model output. Outbox items
+    whose task record has no requester are not sent and stay PENDING.
+    """
 
     def __init__(self, dynamodb_client: Any, sqs_client: Any, outbox_table: str, index_name: str,
                  queue_url: str, local_trace: trace_context.TraceContext | None = None,
-                 page_limit: int = 25) -> None:
+                 page_limit: int = 25, context_signer: Any | None = None, task_table: str | None = None,
+                 policy_revision: str | None = None) -> None:
+        if context_signer is not None and not (task_table and policy_revision):
+            raise ValueError("signed publishing requires task_table and policy_revision")
         self._ddb = dynamodb_client
         self._sqs = sqs_client
         self._table = outbox_table
@@ -147,6 +160,9 @@ class OutboxPublisher:
         self._queue_url = queue_url
         self._local_trace = local_trace
         self._page_limit = page_limit
+        self._signer = context_signer
+        self._task_table = task_table
+        self._policy_revision = policy_revision
 
     def publish_pending(self, max_pages: int = 5) -> int:
         published = 0
@@ -163,19 +179,38 @@ class OutboxPublisher:
                 kwargs["ExclusiveStartKey"] = start_key
             response = self._ddb.query(**kwargs)
             for raw in response.get("Items", []):
-                self._publish(_plain(raw))
-                published += 1
+                if self._publish(_plain(raw)):
+                    published += 1
             start_key = response.get("LastEvaluatedKey")
             if not start_key:
                 break
         return published
 
-    def _publish(self, item: Mapping[str, Any]) -> None:
+    def _durable_requester(self, tenant_id: str, task_id: str) -> str | None:
+        response = self._ddb.get_item(TableName=self._task_table, ConsistentRead=True,
+                                      Key={"tenant_id": {"S": tenant_id}, "task_id": {"S": task_id}})
+        item = response.get("Item")
+        if not item:
+            return None
+        envelope = _plain(item).get("envelope")
+        requester = envelope.get("requester") if isinstance(envelope, dict) else None
+        return requester if isinstance(requester, str) and requester.strip() else None
+
+    def _publish(self, item: Mapping[str, Any]) -> bool:
         persisted = trace_context.TraceContext.from_fields(item.get("traceparent"), item.get("tracestate"))
         context = trace_context.choose_context(persisted, self._local_trace)
         send: dict[str, Any] = {"QueueUrl": self._queue_url,
                                 "MessageBody": pointer_body(item["tenant_id"], item["task_id"])}
         attributes = trace_context.to_message_attributes(context)
+        if self._signer is not None:
+            requester = self._durable_requester(item["tenant_id"], item["task_id"])
+            if requester is None:
+                return False  # no trusted subject: do not send, leave the outbox item PENDING
+            token = self._signer.sign(subject=requester, tenant_id=item["tenant_id"], action=TASK_ACTION,
+                                      resource_id=item["task_id"], policy_revision=self._policy_revision)
+            attributes = dict(attributes or {})
+            attributes[CONTEXT_ATTRIBUTE] = {"DataType": "String",
+                                             "StringValue": json.dumps(token, sort_keys=True, separators=(",", ":"))}
         if attributes:
             send["MessageAttributes"] = attributes
         self._sqs.send_message(**send)
@@ -190,6 +225,7 @@ class OutboxPublisher:
         except Exception as exc:  # noqa: BLE001
             if error_code(exc) != "ConditionalCheckFailedException":
                 raise  # another publisher already marked it; that is not an error
+        return True
 
 
 class OPAHTTPPolicy:
@@ -207,9 +243,14 @@ class OPAHTTPPolicy:
             return resp.read()
 
     def decide(self, envelope: TaskEnvelope) -> PolicyDecision:
-        body = json.dumps({"input": {"tenant_id": envelope.tenant_id, "task_id": envelope.task_id,
-                                     "requester": envelope.requester, "intent": envelope.intent,
-                                     "action": "task.execute"}}).encode("utf-8")
+        # Typed input matching eaip/worker/allow.rego: principal, action, resource. Intent and
+        # task input are deliberately not sent to the policy engine.
+        body = json.dumps({"input": {
+            "principal": {"tenant_id": envelope.tenant_id, "subject": envelope.requester},
+            "action": "tool:execute",
+            "resource": {"tenant_id": envelope.tenant_id, "requester": envelope.requester,
+                         "task_id": envelope.task_id},
+        }}).encode("utf-8")
         try:
             raw = self._post(self._url, body)
         except (urlerror.URLError, TimeoutError, OSError) as exc:
@@ -218,12 +259,13 @@ class OPAHTTPPolicy:
             data = json.loads(raw)
         except (json.JSONDecodeError, TypeError, UnicodeDecodeError) as exc:
             raise PolicyMalformed("OPA returned non-JSON") from exc
-        decision_id = data.get("decision_id") if isinstance(data, dict) else None
         result = data.get("result") if isinstance(data, dict) else None
-        if not isinstance(decision_id, str) or not decision_id:
-            raise PolicyMalformed("missing decision_id")
         if not isinstance(result, dict) or not isinstance(result.get("allow"), bool):
             raise PolicyMalformed("missing or non-boolean allow")
+        # The bundle returns decision_id inside the decision object; a top-level id is also accepted.
+        decision_id = data.get("decision_id") or result.get("decision_id")
+        if not isinstance(decision_id, str) or not decision_id:
+            raise PolicyMalformed("missing decision_id")
         return PolicyDecision(allowed=result["allow"], decision_id=decision_id)
 
 

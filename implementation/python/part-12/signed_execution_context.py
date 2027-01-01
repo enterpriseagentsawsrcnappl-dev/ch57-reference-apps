@@ -20,7 +20,7 @@ import secrets
 import threading
 import time
 from dataclasses import asdict, dataclass, fields
-from typing import Any, Callable, Mapping, Protocol
+from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from durable_execution import canonical_json
 
@@ -28,6 +28,7 @@ DEFAULT_AUDIENCE = "eaip-worker"
 MIN_KEY_BYTES = 32
 MAX_TTL_SECONDS = 300
 CLOCK_SKEW_SECONDS = 30
+DEFAULT_KEY_VERSION = "v1"
 
 
 class ContextRejected(Exception):
@@ -273,6 +274,7 @@ def strict_mode_settings(environ: Mapping[str, str] | None = None) -> dict[str, 
     return {
         "required": True,
         "kms_key_id": env["EAIP_CONTEXT_KMS_KEY_ID"],
+        "key_version": env.get("EAIP_CONTEXT_KEY_VERSION", DEFAULT_KEY_VERSION),
         "replay_table": env["EAIP_CONTEXT_REPLAY_TABLE"],
         "issuer": env["EAIP_CONTEXT_ISSUER"],
         "audience": env.get("EAIP_CONTEXT_AUDIENCE", DEFAULT_AUDIENCE),
@@ -290,3 +292,94 @@ def local_key_from_env(environ: Mapping[str, str] | None = None,
         return base64.b64decode(value, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise ConfigError(f"{name} must be base64") from exc
+
+
+@dataclass(frozen=True)
+class KMSKeyVersion:
+    """One KMS HMAC_SHA_256 key. `version` is the identifier written into every envelope as kid."""
+
+    version: str
+    kms_key_id: str
+
+    def __post_init__(self) -> None:
+        if not self.version or len(self.version) > 64 or any(c.isspace() for c in self.version):
+            raise ValueError("key version identifier must be 1-64 non-space characters")
+        if not self.kms_key_id:
+            raise ValueError("kms_key_id is required")
+
+
+class KMSKeyRing:
+    """Explicit keyring. `versions` is the verification allowlist; `active_version` signs new contexts.
+
+    Rotation: list old and new versions, switch active_version, then remove the retired version once
+    the maximum in-flight lifetime has drained. Anything not listed is unknown and fails closed.
+    """
+
+    def __init__(self, versions: Iterable[KMSKeyVersion], active_version: str) -> None:
+        listed = tuple(versions)
+        if not listed:
+            raise ValueError("keyring needs at least one key version")
+        identifiers = [v.version for v in listed]
+        if len(set(identifiers)) != len(identifiers):
+            raise ValueError("duplicate key version identifiers")
+        by_version = {v.version: v for v in listed}
+        if active_version not in by_version:
+            raise ValueError("active key version must be listed in the keyring")
+        self._versions = by_version
+        self._active = active_version
+
+    @property
+    def active(self) -> KMSKeyVersion:
+        return self._versions[self._active]
+
+    def allowlisted(self) -> tuple[KMSKeyVersion, ...]:
+        return tuple(self._versions.values())
+
+
+class KMSContextSigner:
+    """Signs execution contexts with the active KMS key (GenerateMac). The client is injected."""
+
+    def __init__(self, kms_client: Any, keyring: KMSKeyRing, issuer: str,
+                 audience: str = DEFAULT_AUDIENCE, ttl_seconds: int = 60,
+                 clock: Callable[[], float] = time.time) -> None:
+        active = keyring.active
+        self._version = active.version
+        self._signer = ContextSigner(KMSMacBackend(kms_client, active.kms_key_id), active.version,
+                                     issuer, audience=audience, ttl_seconds=ttl_seconds, clock=clock)
+
+    @property
+    def key_version(self) -> str:
+        return self._version
+
+    def sign(self, *, subject: str, tenant_id: str, action: str, resource_id: str,
+             policy_revision: str) -> dict[str, str]:
+        return self._signer.sign(subject=subject, tenant_id=tenant_id, action=action,
+                                 resource_id=resource_id, policy_revision=policy_revision)
+
+
+class KMSContextVerifier:
+    """Verifies execution contexts through KMS VerifyMac for every allowlisted key version."""
+
+    def __init__(self, kms_client: Any, keyring: KMSKeyRing, issuer: str,
+                 audience: str = DEFAULT_AUDIENCE, replay_guard: Any | None = None,
+                 max_ttl_seconds: int = MAX_TTL_SECONDS, clock: Callable[[], float] = time.time) -> None:
+        backends = {v.version: KMSMacBackend(kms_client, v.kms_key_id) for v in keyring.allowlisted()}
+        self._verifier = ContextVerifier(backends, issuer=issuer, audience=audience, replay_guard=replay_guard,
+                                         max_ttl_seconds=max_ttl_seconds, clock=clock)
+
+    def verify(self, envelope: Mapping[str, Any], *, expected_tenant: str | None = None) -> ExecutionContext:
+        return self._verifier.verify(envelope, expected_tenant=expected_tenant)
+
+
+def signer_from_env(environ: Mapping[str, str], kms_client: Any,
+                    clock: Callable[[], float] = time.time) -> KMSContextSigner | None:
+    """Publisher-side signer from EAIP_CONTEXT_* variables. Returns None when no KMS key is configured."""
+    if not environ.get("EAIP_CONTEXT_KMS_KEY_ID"):
+        return None
+    for name in ("EAIP_CONTEXT_ISSUER", "EAIP_POLICY_REVISION"):
+        if not environ.get(name):
+            raise ConfigError(f"signed publishing requires {name}")
+    version = environ.get("EAIP_CONTEXT_KEY_VERSION", DEFAULT_KEY_VERSION)
+    keyring = KMSKeyRing([KMSKeyVersion(version, environ["EAIP_CONTEXT_KMS_KEY_ID"])], active_version=version)
+    return KMSContextSigner(kms_client, keyring, issuer=environ["EAIP_CONTEXT_ISSUER"],
+                            audience=environ.get("EAIP_CONTEXT_AUDIENCE", DEFAULT_AUDIENCE), clock=clock)

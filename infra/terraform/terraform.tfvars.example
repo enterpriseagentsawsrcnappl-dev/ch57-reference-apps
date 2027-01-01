@@ -1,0 +1,30 @@
+# Copy to terraform.tfvars in a sandbox workspace. Every value here is a placeholder.
+region        = "us-east-1"
+environment   = "dev"
+name_prefix   = "eaip"
+vpc_id        = "vpc-11111111"
+
+private_subnet_ids = ["subnet-11111111", "subnet-22222222"]
+security_group_ids = ["sg-11111111"]
+
+ecs_execution_role_arn  = "arn:aws:iam::111122223333:role/eaip-ecs-execution"
+worker_task_role_arn    = "arn:aws:iam::111122223333:role/eaip-worker-task"
+publisher_task_role_arn = "arn:aws:iam::111122223333:role/eaip-outbox-publisher-task"
+
+worker_image    = "111122223333.dkr.ecr.us-east-1.amazonaws.com/eaip-worker@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+publisher_image = "111122223333.dkr.ecr.us-east-1.amazonaws.com/eaip-outbox-publisher@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
+bedrock_model_arns = ["arn:aws:bedrock:us-east-1:111122223333:inference-profile/example-profile-id"]
+bedrock_model_id   = "arn:aws:bedrock:us-east-1:111122223333:inference-profile/example-profile-id"
+
+opa_endpoint   = "https://opa.internal.example:8181"
+context_issuer = "eaip-api-example"
+policy_revision = "example-policy-rev-001"
+
+ses_sender_identity = "notifications@example.com"
+portal_base_url     = "https://portal.example.com"
+
+relay_lambda_s3_bucket    = "example-artifacts-bucket"
+relay_lambda_s3_key       = "approval-relay/relay.zip"
+consumer_lambda_s3_bucket = "example-artifacts-bucket"
+consumer_lambda_s3_key    = "approval-consumer/consumer.zip"

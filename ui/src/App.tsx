@@ -8,6 +8,8 @@ import { ToolsFrameworksPage } from './pages/knowledge/ToolsFrameworksPage';
 import { CodeExplainerPage } from './pages/knowledge/CodeExplainerPage';
 import { LearnPage } from './pages/LearnPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { InboxPage } from './pages/reviewer/InboxPage';
+import { ApprovalDetailPage } from './pages/reviewer/ApprovalDetailPage';
 
 /** Route table. One route per menu item in AppShell. */
 export default function App() {
@@ -21,6 +23,8 @@ export default function App() {
         <Route path="knowledge/tools" element={<ToolsFrameworksPage />} />
         <Route path="knowledge/code" element={<CodeExplainerPage />} />
         <Route path="learn" element={<LearnPage />} />
+        <Route path="inbox" element={<InboxPage />} />
+        <Route path="approvals/:approvalId" element={<ApprovalDetailPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

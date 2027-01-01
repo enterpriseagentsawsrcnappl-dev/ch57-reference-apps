@@ -1,0 +1,2 @@
+# AWS SDK for the Python adapters. boto3 is imported lazily, only by the command-line entry points.
+boto3==1.40.0
